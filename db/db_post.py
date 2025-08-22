@@ -1,5 +1,6 @@
 #crud.py
-from sqlalchemy.orm.session import Session
+from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Session
 from db.models import DbPost, DbUser
 from schemas import PostBase, PostUpdate
 from fastapi import HTTPException, Response, status
@@ -58,5 +59,7 @@ def delete_post(db:Session, id: int):
     db.delete(post)
     db.commit()
     return Response(status_code=204)
+
+likes = relationship("PostLike", back_populates="post", cascade="all, delete-orphan")
 
 

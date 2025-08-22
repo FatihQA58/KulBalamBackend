@@ -1,6 +1,18 @@
 import datetime
 from fastapi import FastAPI, WebSocketDisconnect
-from router import join, user, userwall,comment, group, group_post, friendship, images, order_lines, orders, product, reviews, statistics, test_data
+from router import user
+from router import userwall
+from router import comment
+from router import group
+from router import group_post
+from router import friendship
+from router import images
+from router import order_lines
+from router import orders
+from router import product
+from router import reviews
+from router import statistics
+from router import test_data, likes
 from db import models
 from db.database import engine
 from auth import authentication
@@ -11,12 +23,11 @@ from fastapi.websockets import WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 
 app=FastAPI()
-app.include_router(authentication.router)
+#app.include_router(authentication.router)
 app.include_router(user.router)
 app.include_router(userwall.router)
 app.include_router(comment.router)
 app.include_router(group.router)
-app.include_router(join.router)
 app.include_router(group_post.router)
 app.include_router(friendship.router)
 app.include_router(product.router)
@@ -26,6 +37,7 @@ app.include_router(orders.router)
 app.include_router(order_lines.router)
 app.include_router(test_data.router)
 app.include_router(reviews.router)
+app.include_router(likes.router)
 
 #This enables comunication between localhost 8000 and 3000
 origins = ["*"]

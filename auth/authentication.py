@@ -1,32 +1,47 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
 from fastapi.param_functions import Depends
-from fastapi.security.oauth2 import OAuth2PasswordRequestForm
-from sqlalchemy.orm.session import Session
+from typing import Optional
+from datetime import datetime, timedelta
+from jose import jwt
+from jose.exceptions import JWTError
+from sqlalchemy.orm import Session
 from db.database import get_db
-from db import models
-from db.hash import Hash
-from auth import oauth2
-from auth.oauth2 import create_access_token
+from fastapi import HTTPException, status
+from db import db_user
 
-router= APIRouter(
-    tags=['authentication']
-)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl='token')
 
-@router.post('/token')
-def get_token(request: OAuth2PasswordRequestForm= Depends(), db: Session = Depends(get_db)):
-     user = db.query(models.DbUser).filter(models.DbUser.username == request.username).first() #we get user from db
-     if not user:
-          raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Invalid credentials')
-     if not Hash.verify(user.password, request.password):
-          raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Incorrect password')
-     
-     access_token= oauth2.create_access_token(data={'sub': user.username})
+SECRET_KEY = '...'
+ALGORITHM = 'HS256'
+ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
-     return {
-          'access_token': access_token,
-          'token_type': 'bearer',
-          'user_id': user.id,
-          'username': user.username
-     }
-     
-     
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+  to_encode = data.copy()
+  if expires_delta:
+    expire = datetime.utcnow() + expires_delta
+  else:
+    expire = datetime.utcnow() + timedelta(minutes=1440)
+  to_encode.update({"exp": expire})
+  encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+  return encoded_jwt
+
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+  credentials_exception = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail='Could not validate credentials',
+    headers={'WWW-Authenticate': 'Bearer'}
+  )
+  try:
+    payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    username: str = payload.get('sub')
+    if username is None:
+      raise credentials_exception
+  except JWTError:
+    raise credentials_exception
+
+  user = db_user.get_user_by_username(db, username)
+
+  if user is None:
+    raise credentials_exception
+
+  return user
